@@ -1,0 +1,20 @@
+# netctl Wi-Fi profile template with static IP.
+# Copy to /etc/netctl/<Name> (no spaces in the file name), fill in, then:
+#   chmod 600 /etc/netctl/<Name>
+#   netctl enable <Name>      # ALWAYS use `netctl enable`, never a hand-made symlink
+#   netctl start <Name>
+Description='Home Wi-Fi with static IP'
+Interface=mlan0
+Connection=wireless
+Security=wpa
+ESSID='YourWifiName'
+Key='YourWifiPassword'
+
+# Static IP. Use IP=dhcp instead (and delete Address/Gateway/DNS) for automatic.
+IP=static
+Address=('192.168.1.100/24')
+Gateway='192.168.1.1'
+DNS=('1.1.1.1' '1.0.0.1')
+
+# Wi-Fi power saving causes lag and periodic disconnects on the Marvell 88W8897.
+ExecUpPost='iw dev mlan0 set power_save off || true'

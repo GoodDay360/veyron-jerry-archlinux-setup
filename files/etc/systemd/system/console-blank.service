@@ -1,0 +1,11 @@
+[Unit]
+Description=Turn off console screen after 1 minute idle
+After=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "TERM=linux setterm --blank 1 --powerdown 1 >/dev/tty1 </dev/tty1"
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

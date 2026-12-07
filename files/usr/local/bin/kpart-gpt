@@ -1,0 +1,27 @@
+#!/bin/sh
+# Re-sign /boot/vmlinux.kpart with "gpt" added to the kernel command line
+# (needed because this eMMC has a locked IGNOREME primary GPT) and flash it.
+# Usage: kpart-gpt [target-kernel-partition]   (default: partition 1 of the root disk)
+set -e
+SRC=/boot/vmlinux.kpart
+OUT=/boot/vmlinux-gpt.kpart
+KEYS=/etc/vboot-keys
+cfg=$(dump_kernel_config "$SRC")
+case " $cfg " in *" gpt "*) ;; *) cfg="$cfg gpt" ;; esac
+tmp=$(mktemp)
+echo "$cfg" > "$tmp"
+vbutil_kernel --repack "$OUT" --oldblob "$SRC" \
+  --signprivate "$KEYS/kernel_data_key.vbprivk" --keyblock "$KEYS/kernel.keyblock" \
+  --config "$tmp" >/dev/null
+rm -f "$tmp"
+vbutil_kernel --verify "$OUT" >/dev/null
+if [ -n "$1" ]; then
+  dev="$1"
+else
+  mm=$(mountpoint -d /)
+  name=$(awk -v ma="${mm%%:*}" -v mi="${mm##*:}" "\$1==ma && \$2==mi {print \$4}" /proc/partitions)
+  dev="/dev/${name%2}1"
+fi
+echo "kpart-gpt: flashing $OUT -> $dev (cmdline: $(dump_kernel_config "$OUT"))"
+dd if="$OUT" of="$dev" bs=4M conv=fsync status=none
+sync

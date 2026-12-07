@@ -1,0 +1,40 @@
+#!/bin/bash
+# Screen backlight control for the 24/7 Chromebook server.
+#   Lid closed -> screen off;  lid opened -> screen on
+#   F6 (brightness-down key) -> screen off
+#   Any other key or touchpad movement -> screen on (ignored while lid is closed)
+BL=$(ls -d /sys/class/backlight/* | head -1)
+RUN=/run/screen-control; mkdir -p $RUN
+
+dev() {  # event device path by input device name
+  awk -v n="$1" '/^N:/{name=$0} /^H:/{ if (index(name, "\"" n "\"")) { match($0,/event[0-9]+/); print "/dev/input/" substr($0,RSTART,RLENGTH) } }' /proc/bus/input/devices | head -1
+}
+off() { echo 4 > $BL/bl_power; touch $RUN/off; }
+on()  { [ -e $RUN/lid-closed ] && return; [ -e $RUN/off ] || return; echo 0 > $BL/bl_power; rm -f $RUN/off; }
+
+watch_lid() {
+  stdbuf -oL evtest "$(dev lid-switch)" | while read -r l; do
+    case "$l" in
+      *"(SW_LID), value 1"*) touch $RUN/lid-closed; off ;;
+      *"(SW_LID), value 0"*) rm -f $RUN/lid-closed; touch $RUN/off; on ;;
+    esac
+  done
+}
+watch_kbd() {
+  stdbuf -oL evtest "$(dev cros_ec)" | while read -r l; do
+    case "$l" in
+      *"(KEY_F6), value 1"*) off ;;
+      *"(KEY_F6), value"*) ;;
+      *"(EV_KEY)"*"value 1"*) on ;;
+    esac
+  done
+}
+watch_pad() {
+  stdbuf -oL evtest "$(dev "Elan Touchpad")" | while read -r l; do
+    case "$l" in *"(EV_ABS)"*|*"(BTN_"*) on ;; esac
+  done
+}
+# If the lid is already closed at start, turn the screen off.
+evtest --query "$(dev lid-switch)" EV_SW SW_LID; [ $? -eq 10 ] && { touch $RUN/lid-closed; off; }
+watch_lid & watch_kbd & watch_pad &
+wait

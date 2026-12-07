@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = linux-armv7-chromebook
+
+[Action]
+Description = Re-signing Chromebook kernel with gpt option and flashing it...
+When = PostTransaction
+Exec = /usr/local/bin/kpart-gpt
